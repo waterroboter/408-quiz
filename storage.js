@@ -173,7 +173,8 @@
         currentAnswer: curAns,
         attempts,
         note: typeof tr.note === 'string' ? tr.note : '',
-        folders: Array.isArray(tr.folders) ? Array.from(new Set(tr.folders.map(String))) : []
+        folders: Array.isArray(tr.folders) ? Array.from(new Set(tr.folders.map(String))) : [],
+        resetAt: Number(tr.resetAt) || 0
       };
     }
 

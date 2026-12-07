@@ -149,9 +149,14 @@
               <span style="font-size:0.8rem; font-weight:700; color:#3730a3;">🕒 做题痕迹</span>
               <span id="trace-count-badge" class="badge badge-indigo"></span>
             </div>
-            <button id="btn-redo-question" type="button" onclick="redoCurrentQuestion()" class="btn btn-sm btn-outline" style="border-color:#a5b4fc; color:#4338ca;">
-              ↻ 重做本题（保留历史）
-            </button>
+            <div class="flex-row">
+              <button id="btn-redo-question" type="button" onclick="redoCurrentQuestion()" class="btn btn-sm btn-outline" style="border-color:#a5b4fc; color:#4338ca;">
+                ↻ 重做本题（保留历史）
+              </button>
+              <button id="btn-reset-wrong-question" type="button" onclick="resetCurrentQuestionTrace()" class="btn btn-sm btn-danger-outline" title="误选或实验点错时，清除本题作答记录恢复为未作答">
+                ↺ 误选重置
+              </button>
+            </div>
           </div>
           <div id="trace-history-list" class="flex-row"></div>
         </div>
@@ -418,6 +423,7 @@
             <button id="trace-filter-all" type="button" onclick="setTraceReportFilter('all')" class="pill-btn active">全部</button>
             <button id="trace-filter-done" type="button" onclick="setTraceReportFilter('done')" class="pill-btn">已做</button>
             <button id="trace-filter-wrong" type="button" onclick="setTraceReportFilter('wrong')" class="pill-btn">错题/未做</button>
+            <button id="btn-reset-wrong-traces" type="button" onclick="handleResetWrongTracesClick()" class="btn btn-sm btn-soft-rose" title="将所有错题重置为未作答（保留答对题目的记录）">↺ 重置错题</button>
             <button id="btn-clear-all-traces" type="button" onclick="handleClearAllTracesClick()" class="btn btn-sm btn-danger-outline">清空痕迹</button>
           </div>
         </div>

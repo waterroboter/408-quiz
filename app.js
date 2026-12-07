@@ -17,6 +17,7 @@
   let practiceFilter = { subject: 'all', chapter: 'all', folderId: '', status: 'all' };
   let traceFilter = { subject: 'all', chapter: 'all', status: 'all' };
   let clearTraceConfirmUntil = 0;
+  let resetWrongConfirmUntil = 0;
   let clearChapterConfirmKey = '';
   let clearChapterConfirmUntil = 0;
   let parsedPreviewItems = [];
@@ -600,6 +601,19 @@
     tr.currentAnswer = null;
     persist({ immediate: true });
     renderPracticeView();
+  }
+
+  function resetCurrentQuestionTrace(qidOverride) {
+    const q = getQuestionById(qidOverride || appState.currentQuestionId);
+    if (!q) return;
+    const tr = getTrace(q.id);
+    tr.currentAnswer = null;
+    tr.attempts = [];
+    tr.resetAt = Date.now();
+    persist({ immediate: true });
+    if (currentView === 'practice') renderPracticeView();
+    if (currentView === 'analytics') renderAnalyticsView();
+    showToast('已重置本题作答记录，恢复为未作答', 'success');
   }
 
   function handleNoteInput() {
@@ -1530,6 +1544,7 @@ ${sampleWrongLines.length > 0 ? sampleWrongLines.join('\n') : '请围绕上述�
             </div>
             <div class="flex-row">
               ${stBadge}
+              ${st !== 'unanswered' ? `<button type="button" onclick="resetCurrentQuestionTrace('${escapeHtml(q.id)}')" style="font-size:0.75rem; font-weight:600; color:var(--rose);" title="清除误选记录恢复未作答">↺ 重置</button>` : ''}
               <button type="button" onclick="openQuestionInPractice('${escapeHtml(q.id)}')" style="font-size:0.78rem; font-weight:600; color:var(--indigo);">去此题 →</button>
             </div>
           </div>
@@ -1545,6 +1560,41 @@ ${sampleWrongLines.length > 0 ? sampleWrongLines.join('\n') : '请围绕上述�
 
   function practiceWeakQuestion(qid) {
     openQuestionInPractice(qid);
+  }
+
+  function handleResetWrongTracesClick() {
+    const btn = document.getElementById('btn-reset-wrong-traces');
+    const all = getAllQuestions();
+    const wrongQs = all.filter((q) => getQuestionLatestStatus(q) === 'wrong');
+    if (wrongQs.length === 0) {
+      showToast('当前没有需要重置的错题');
+      return;
+    }
+
+    const now = Date.now();
+    if (now > resetWrongConfirmUntil) {
+      resetWrongConfirmUntil = now + 4500;
+      btn.textContent = `确认重置 ${wrongQs.length} 道错题？`;
+      setTimeout(() => {
+        if (Date.now() > resetWrongConfirmUntil) {
+          btn.textContent = '↺ 重置错题';
+        }
+      }, 4600);
+      return;
+    }
+
+    resetWrongConfirmUntil = 0;
+    btn.textContent = '↺ 重置错题';
+    const resetTs = Date.now();
+    wrongQs.forEach((q) => {
+      const tr = getTrace(q.id);
+      tr.currentAnswer = null;
+      tr.attempts = [];
+      tr.resetAt = resetTs;
+    });
+    persist({ immediate: true });
+    renderAnalyticsView();
+    showToast(`已将 ${wrongQs.length} 道错题重置为未作答（已答对题目保留）`, 'success');
   }
 
   function handleClearAllTracesClick() {
@@ -1565,9 +1615,11 @@ ${sampleWrongLines.length > 0 ? sampleWrongLines.join('\n') : '请围绕上述�
     clearTraceConfirmUntil = 0;
     btn.textContent = '清空痕迹';
     btn.className = 'btn btn-sm btn-danger-outline';
+    const resetTs = Date.now();
     for (const tr of Object.values(appState.traces)) {
       tr.currentAnswer = null;
       tr.attempts = [];
+      tr.resetAt = resetTs;
     }
     persist({ immediate: true });
     renderAnalyticsView();
@@ -1891,13 +1943,31 @@ ${sampleWrongLines.length > 0 ? sampleWrongLines.join('\n') : '请围绕上述�
       const targetId = idRemap.get(rawQid) || rawQid;
       if (!merged.traces[targetId]) merged.traces[targetId] = Storage.createEmptyTrace();
       const curTr = merged.traces[targetId];
-      const seenAtt = new Set(curTr.attempts.map((a) => `${a.time}_${a.choice}`));
-      for (const a of incTr.attempts || []) {
+      const effectiveResetAt = Math.max(Number(curTr.resetAt) || 0, Number(incTr.resetAt) || 0);
+      if (effectiveResetAt > 0) curTr.resetAt = effectiveResetAt;
+
+      const combinedRaw = [...(curTr.attempts || []), ...(incTr.attempts || [])]
+        .filter((a) => (Number(a.time) || 0) > effectiveResetAt);
+      const seenAtt = new Set();
+      const deduped = [];
+      for (const a of combinedRaw) {
         const key = `${a.time}_${a.choice}`;
-        if (!seenAtt.has(key)) { curTr.attempts.push(a); seenAtt.add(key); }
+        if (!seenAtt.has(key)) {
+          deduped.push(a);
+          seenAtt.add(key);
+        }
       }
-      curTr.attempts.sort((a, b) => (a.time || 0) - (b.time || 0));
-      if (!curTr.currentAnswer && incTr.currentAnswer) curTr.currentAnswer = incTr.currentAnswer;
+      deduped.sort((a, b) => (a.time || 0) - (b.time || 0));
+      curTr.attempts = deduped;
+
+      if (deduped.length === 0) {
+        curTr.currentAnswer = null;
+      } else if ((Number(incTr.resetAt) || 0) > (Number(curTr.resetAt) || 0)) {
+        curTr.currentAnswer = incTr.currentAnswer || null;
+      } else if (!curTr.currentAnswer && incTr.currentAnswer) {
+        curTr.currentAnswer = incTr.currentAnswer;
+      }
+
       if (incTr.note && incTr.note.trim()) {
         if (!curTr.note || !curTr.note.trim()) curTr.note = incTr.note;
         else if (!curTr.note.includes(incTr.note.trim())) curTr.note = curTr.note.trim() + '\n' + incTr.note.trim();
@@ -2144,6 +2214,7 @@ ${sampleWrongLines.length > 0 ? sampleWrongLines.join('\n') : '请围绕上述�
     nextQuestion,
     submitAnswer,
     redoCurrentQuestion,
+    resetCurrentQuestionTrace,
     handleNoteInput,
     toggleFolderPopover,
     toggleQuestionFolder,
@@ -2183,6 +2254,7 @@ ${sampleWrongLines.length > 0 ? sampleWrongLines.join('\n') : '请围绕上述�
     setTraceReportFilter,
     renderAnalyticsView,
     practiceWeakQuestion,
+    handleResetWrongTracesClick,
     handleClearAllTracesClick,
     exportChapterJson,
     renameChapter,

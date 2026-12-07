@@ -104,11 +104,14 @@
     const questions = getAllQuestions().filter((q) => subject === 'all' || q.subject === subject);
     for (const q of questions) {
       const chap = q.chapter || '未分章节';
-      const key = subject === 'all' ? `${q.subject} · ${chap}` : chap;
-      if (!map.has(key)) {
-        map.set(key, {
-          value: subject === 'all' ? `${q.subject}|||${chap}` : chap,
-          label: key,
+      const value = subject === 'all' ? `${q.subject}|||${chap}` : chap;
+      if (!map.has(value)) {
+        const shortChap = (Knowledge && typeof Knowledge.shortenChapterName === 'function')
+          ? Knowledge.shortenChapterName(chap, q.subject, null, `${q.tag || ''} ${q.stem || ''}`)
+          : chap;
+        map.set(value, {
+          value,
+          label: subject === 'all' ? `${q.subject} · ${shortChap}` : shortChap,
           subject: q.subject,
           chapter: chap,
           total: 0,
@@ -116,7 +119,7 @@
           correct: 0
         });
       }
-      const entry = map.get(key);
+      const entry = map.get(value);
       entry.total += 1;
       const st = getQuestionLatestStatus(q);
       if (st !== 'unanswered') entry.done += 1;
@@ -868,7 +871,7 @@
         meta: '当前暂无错题记录，已为你生成「408 高频易错知识点」综合强化提示词',
         prompt: Importer.buildGeminiPrompt({
           subject: '操作系统',
-          chapter: '408 高频核心考点综合巩固',
+          chapter: '高频考点巩固',
           count,
           style: '高频真题同源变式 + 防踩坑辨析'
         })
@@ -892,9 +895,12 @@
     });
 
     const primarySubject = targetWeakRows[0] ? targetWeakRows[0].subject : wrongQuestions[0].subject;
-    const chapterLabel = targetWeakRows[0]
-      ? `薄弱项巩固：${targetWeakRows[0].topic.slice(0, 18)}`
-      : '错题查缺补漏专项';
+    const rawWeakLabel = targetWeakRows[0]
+      ? `薄弱项巩固：${targetWeakRows[0].topic}`
+      : '错题巩固';
+    const chapterLabel = (Knowledge && typeof Knowledge.shortenChapterName === 'function')
+      ? Knowledge.shortenChapterName(rawWeakLabel, primarySubject)
+      : (targetWeakRows[0] ? `${targetWeakRows[0].topic.slice(0, 10)}·巩固` : '错题巩固');
 
     const prompt = `请作为考研 408 命题与辅导专家，根据我最近的刷题错题与薄弱知识点，为我针对性地出 ${count} 道「查缺补漏巩固变式题」（请直接在聊天框中输出，不要开启 Canvas 网页）。
 

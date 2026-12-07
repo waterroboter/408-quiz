@@ -163,7 +163,8 @@ main.container { padding-top: 1.25rem; padding-bottom: 3rem; }
   border: 1px solid var(--border-mid); background: #ffffff; color: var(--text-main); font-size: 0.875rem;
 }
 .select-compact {
-  width: auto; padding: 0.38rem 0.7rem; border-radius: 0.65rem;
+  width: auto; max-width: 15.5rem; overflow: hidden; text-overflow: ellipsis;
+  padding: 0.38rem 0.7rem; border-radius: 0.65rem;
   border: 1px solid var(--border-light); background: var(--bg-page); color: var(--text-body);
   font-size: 0.8125rem; font-weight: 500;
 }

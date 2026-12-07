@@ -334,9 +334,15 @@
         const finalSubj = forceDefaultChapter
           ? tempDefaults.subject
           : (item._explicitSubject || (opts.subject && !autoDetect ? opts.subject : detectedMeta.subject));
-        const finalChap = forceDefaultChapter
+        const rawChap = forceDefaultChapter
           ? tempDefaults.chapter
           : (item._explicitChapter || (opts.chapter && !autoDetect ? opts.chapter : detectedMeta.chapter));
+        const shouldShorten = typeof global.QuizKnowledge.shortenChapterName === 'function'
+          && !forceDefaultChapter
+          && (autoDetect || !opts.chapter || rawChap.length > 14 || /薄弱项巩固|错题查缺补漏/.test(rawChap));
+        const finalChap = shouldShorten
+          ? global.QuizKnowledge.shortenChapterName(rawChap, finalSubj, null, `${item.tag || ''} ${item.stem || ''}`)
+          : rawChap;
         return {
           ...item,
           subject: finalSubj,

@@ -36,7 +36,7 @@
     {
       id: 'os_virtual_mem',
       subject: '操作系统',
-      chapter: '王道 3.2 虚拟内存管理',
+      chapter: '王道 3.2 虚拟内存',
       topic: '请求分页、页面置换与抖动（工作集）',
       syllabusLevel: '核心必考 (A级)',
       examFreqLabel: '真题极高频 · 历年出现 14+ 次',
@@ -116,7 +116,7 @@
     {
       id: 'ds_linear_stack_queue',
       subject: '数据结构',
-      chapter: '王道 3.1 栈、队列和数组',
+      chapter: '王道 3.1 栈和队列',
       topic: '线性表、栈、队列与特殊矩阵压缩',
       syllabusLevel: '核心必考 (A级)',
       examFreqLabel: '真题高频 · 历年出现 12+ 次',
@@ -183,7 +183,7 @@
     {
       id: 'co_data_alu',
       subject: '计算机组成原理',
-      chapter: '王道 2.1 数据的表示和运算',
+      chapter: '王道 2.1 数据表示',
       topic: '定点数补码、IEEE 754 浮点数与溢出判断',
       syllabusLevel: '核心必考 (A级)',
       examFreqLabel: '真题极高频 · 历年出现 14+ 次',
@@ -209,7 +209,7 @@
     {
       id: 'co_instruction_cpu',
       subject: '计算机组成原理',
-      chapter: '王道 4.1 指令系统 & 5.1 CPU',
+      chapter: '王道 4.1 指令系统',
       topic: '指令格式、寻址方式、流水线与数据通路',
       syllabusLevel: '核心必考 (A级)',
       examFreqLabel: '真题极高频 · 历年出现 15+ 次',
@@ -222,7 +222,7 @@
     {
       id: 'co_bus_io',
       subject: '计算机组成原理',
-      chapter: '王道 6.1 总线 & 7.1 I/O系统',
+      chapter: '王道 7.1 I/O系统',
       topic: '总线仲裁/带宽与 I/O 接口、中断和 DMA',
       syllabusLevel: '重点掌握 (B级)',
       examFreqLabel: '真题中高频 · 历年出现 9 次',
@@ -237,7 +237,7 @@
     {
       id: 'cn_arch_phys',
       subject: '计算机网络',
-      chapter: '王道 1.1 体系结构 & 2.1 物理层',
+      chapter: '王道 2.1 物理层',
       topic: 'OSI/TCP-IP 模型、奈奎斯特与香农定理',
       syllabusLevel: '基础高频 (B级)',
       examFreqLabel: '真题高频 · 历年出现 11 次',
@@ -276,7 +276,7 @@
     {
       id: 'cn_transport_app',
       subject: '计算机网络',
-      chapter: '王道 5.1 传输层 & 6.1 应用层',
+      chapter: '王道 5.1 传输层',
       topic: 'TCP 三次握手/四次挥手、流量与拥塞控制、DNS/HTTP',
       syllabusLevel: '核心必考 (A级)',
       examFreqLabel: '真题极高频 · 历年出现 15+ 次',
@@ -365,16 +365,61 @@
     return SUBJECT_FALLBACK[q.subject] || SUBJECT_FALLBACK['操作系统'];
   }
 
+  function shortenChapterName(rawChapter, subject, matchedProfile, fallbackText) {
+    const raw = String(rawChapter || '').trim();
+    if (!raw) return '未分章节';
+
+    const isWeakTag = /薄弱项巩固|错题查缺补漏|薄弱巩固|查缺补漏/.test(raw);
+    if (!isWeakTag && raw.length <= 14 && !/[：:\/]/.test(raw)) {
+      return raw;
+    }
+
+    const wdRaw = raw.match(/王道\s*\d+(?:\.\d+)?/);
+    if (isWeakTag) {
+      const kp = matchedProfile || matchKnowledgeProfile({
+        subject: subject || '',
+        chapter: raw,
+        tag: raw,
+        stem: fallbackText || '',
+        explanation: ''
+      });
+      const kpWd = (kp && kp.chapter) ? String(kp.chapter).match(/王道\s*\d+(?:\.\d+)?/) : null;
+      const wdPrefix = (wdRaw && wdRaw[0]) || (kpWd && kpWd[0]);
+      if (wdPrefix) {
+        return `${wdPrefix.replace(/\s+/g, ' ').trim()} 巩固`;
+      }
+      const cleaned = raw
+        .replace(/^(?:薄弱项巩固|错题查缺补漏专项|错题查缺补漏|薄弱巩固)[：:\s]*/, '')
+        .split(/[\/｜|（(：:]/)[0]
+        .trim();
+      return cleaned ? `${cleaned.slice(0, 8)}·巩固` : '错题巩固';
+    }
+
+    if (wdRaw) {
+      return raw.replace(/\s+/g, ' ').trim().slice(0, 14);
+    }
+
+    const firstPart = raw.split(/[\/｜|（(：:—–]/)[0].trim();
+    if (firstPart && firstPart.length <= 14) {
+      return firstPart;
+    }
+    return (firstPart || raw).slice(0, 12);
+  }
+
   /**
    * Automatically detect Subject & Chapter from raw text / page title / parsed questions.
    */
   function inferSubjectAndChapter(rawText, pageTitle, parsedItems) {
     // 1. If JSON items themselves explicitly carry subject & chapter, check them first
     if (Array.isArray(parsedItems) && parsedItems.length > 0) {
-      const explicitSubj = parsedItems.find((i) => i._explicitSubject)?. _explicitSubject;
-      const explicitChap = parsedItems.find((i) => i._explicitChapter)?. _explicitChapter;
+      const explicitSubj = parsedItems.find((i) => i._explicitSubject)?._explicitSubject;
+      const explicitChap = parsedItems.find((i) => i._explicitChapter)?._explicitChapter;
       if (explicitSubj && explicitChap) {
-        return { subject: explicitSubj, chapter: explicitChap, source: 'json-meta' };
+        return {
+          subject: explicitSubj,
+          chapter: shortenChapterName(explicitChap, explicitSubj, null, rawText),
+          source: 'json-meta'
+        };
       }
     }
 
@@ -401,7 +446,7 @@
     if (wdMatch && detectedSubject) {
       return {
         subject: detectedSubject,
-        chapter: wdMatch[0].trim().slice(0, 28),
+        chapter: shortenChapterName(wdMatch[0].trim(), detectedSubject),
         source: 'title-pattern'
       };
     }
@@ -428,14 +473,15 @@
     if (bestItem && bestScore >= 2) {
       return {
         subject: detectedSubject || bestItem.subject,
-        chapter: (wdMatch ? wdMatch[0].trim().slice(0, 28) : bestItem.chapter),
+        chapter: wdMatch ? shortenChapterName(wdMatch[0].trim(), detectedSubject || bestItem.subject) : bestItem.chapter,
         source: 'keyword-infer'
       };
     }
 
+    const cleanTitle = pageTitle ? pageTitle.replace(/^Gemini\s*[-–—|]\s*/i, '').trim() : '';
     return {
       subject: detectedSubject || '操作系统',
-      chapter: (pageTitle && pageTitle.replace(/^Gemini\s*[-–—|]\s*/i, '').trim().slice(0, 28)) || 'Gemini 导入章节',
+      chapter: cleanTitle ? shortenChapterName(cleanTitle, detectedSubject || '操作系统') : 'Gemini 导入',
       source: 'fallback'
     };
   }
@@ -448,6 +494,7 @@
   global.QuizKnowledge = {
     KNOWLEDGE_BASE,
     matchKnowledgeProfile,
+    shortenChapterName,
     inferSubjectAndChapter,
     renderStars
   };

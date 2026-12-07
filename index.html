@@ -27,6 +27,9 @@
               <button id="save-status" type="button" onclick="openBackupModal()" class="save-badge" title="点击查看存档与备份/恢复">
                 ✓ 自动留痕已开启
               </button>
+              <button id="exam-countdown-badge" type="button" onclick="editExamCountdownDate()" class="countdown-badge" title="点击修改 28 考研目标日期">
+                ⏳ 距 28 考研 -- 天
+              </button>
             </div>
           </div>
         </div>
@@ -67,6 +70,16 @@
 
     <!-- 1. 刷题视图 -->
     <section id="view-practice" class="section-stack animate-fade-up hidden">
+      <div id="exam-countdown-banner" class="countdown-banner">
+        <div class="flex-row" style="gap:0.5rem;">
+          <span style="font-size:1rem;">🎯</span>
+          <span id="countdown-banner-text" style="font-size:0.86rem; font-weight:700; color:#78350f;">距离 28 考研初试（2027-12-18）还有 -- 天</span>
+        </div>
+        <div class="flex-row" style="font-size:0.76rem; color:#4338ca; gap:0.6rem;">
+          <span id="today-done-count" style="font-weight:600;">今日已刷 0 题</span>
+          <button type="button" onclick="editExamCountdownDate()" style="color:#b45309; font-weight:600; text-decoration:underline;">调整日期</button>
+        </div>
+      </div>
       <div class="card" style="padding: 0.95rem 1.15rem;">
         <div class="filter-row" style="margin-bottom: 0.65rem;">
           <div class="filter-controls">

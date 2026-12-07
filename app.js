@@ -396,7 +396,63 @@
     renderPracticeView();
   }
 
+  function countTodayAttempts() {
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+    const startMs = startOfDay.getTime();
+    let count = 0;
+    for (const tr of Object.values(appState.traces || {})) {
+      for (const a of (tr.attempts || [])) {
+        if ((Number(a.time) || 0) >= startMs) count += 1;
+      }
+    }
+    return count;
+  }
+
+  function renderExamCountdown() {
+    const targetDateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(appState.examTargetDate || ''))
+      ? appState.examTargetDate
+      : '2027-12-18';
+    const [yy, mm, dd] = targetDateStr.split('-').map(Number);
+    const targetMs = new Date(yy, mm - 1, dd, 8, 30, 0).getTime();
+    const diffMs = targetMs - Date.now();
+
+    const badgeEl = document.getElementById('exam-countdown-badge');
+    const bannerTextEl = document.getElementById('countdown-banner-text');
+    const todayEl = document.getElementById('today-done-count');
+
+    if (diffMs <= 0) {
+      if (badgeEl) badgeEl.textContent = '🎯 28 考研已开考';
+      if (bannerTextEl) bannerTextEl.textContent = `🎯 28 考研初试（${targetDateStr}）已到，全力以赴！`;
+    } else {
+      const totalHours = Math.floor(diffMs / 3600000);
+      const days = Math.floor(totalHours / 24);
+      const hours = totalHours % 24;
+      if (badgeEl) badgeEl.textContent = `⏳ 距 28 考研 ${days} 天`;
+      if (bannerTextEl) bannerTextEl.textContent = `距离 28 考研初试（${targetDateStr}）还有 ${days} 天 ${hours} 小时`;
+    }
+    if (todayEl) {
+      todayEl.textContent = `今日已作答 ${countTodayAttempts()} 次`;
+    }
+  }
+
+  function editExamCountdownDate() {
+    const cur = appState.examTargetDate || '2027-12-18';
+    const next = global.prompt('设置 28 考研初试日期（格式 YYYY-MM-DD，预计为 2027-12-18）：', cur);
+    if (!next) return;
+    const trimmed = next.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      showToast('日期格式不正确，请使用 YYYY-MM-DD（如 2027-12-18）', 'error');
+      return;
+    }
+    appState.examTargetDate = trimmed;
+    persist({ immediate: true });
+    renderExamCountdown();
+    showToast(`已更新 28 考研目标日期为 ${trimmed}`, 'success');
+  }
+
   function renderPracticeView() {
+    renderExamCountdown();
     populatePracticeSelects();
     const list = getFilteredQuestions(practiceFilter);
     const navEl = document.getElementById('question-nav');
@@ -2191,6 +2247,8 @@ ${sampleWrongLines.length > 0 ? sampleWrongLines.join('\n') : '请围绕上述�
     setFontSize(appState.currentFontSize || 'large', true);
     if (appState.lastFilter) practiceFilter = { ...appState.lastFilter };
     updateCloudSyncBadge();
+    renderExamCountdown();
+    setInterval(renderExamCountdown, 60000);
     switchView('practice');
 
     if (CloudSync) {
@@ -2203,6 +2261,7 @@ ${sampleWrongLines.length > 0 ? sampleWrongLines.join('\n') : '请围绕上述�
 
   Object.assign(global, {
     setFontSize,
+    editExamCountdownDate,
     switchView,
     startPracticeWithFilter,
     openQuestionInPractice,

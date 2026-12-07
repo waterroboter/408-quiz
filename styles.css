@@ -93,6 +93,18 @@ main.container { padding-top: 1.25rem; padding-bottom: 3rem; }
   font-size: 0.72rem; font-weight: 600;
 }
 .save-badge.disk-mode { background: #ecfeff; color: #0e7490; border-color: #cffafe; }
+.countdown-badge {
+  display: inline-flex; align-items: center; gap: 0.25rem;
+  padding: 0.14rem 0.55rem; border-radius: 0.45rem;
+  background: var(--amber-50); color: #b45309; border: 1px solid var(--amber-200);
+  font-size: 0.74rem; font-weight: 700; cursor: pointer;
+}
+.countdown-banner {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem;
+  padding: 0.68rem 1rem; border-radius: 0.85rem;
+  background: linear-gradient(90deg, #fffbeb 0%, #eef2ff 100%);
+  border: 1px solid #fde68a;
+}
 .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 
 .font-switcher {

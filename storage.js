@@ -53,6 +53,7 @@
       traces,
       currentQuestionId: builtins[0] ? builtins[0].id : null,
       currentFontSize: 'large',
+      examTargetDate: '2027-12-18',
       lastFilter: {
         subject: 'all',
         chapter: 'all',
@@ -116,6 +117,9 @@
       currentFontSize: ['standard', 'large', 'xlarge'].includes(raw.currentFontSize)
         ? raw.currentFontSize
         : 'large',
+      examTargetDate: /^\d{4}-\d{2}-\d{2}$/.test(String(raw.examTargetDate || ''))
+        ? String(raw.examTargetDate)
+        : '2027-12-18',
       lastFilter: {
         subject: (raw.lastFilter && raw.lastFilter.subject) || 'all',
         chapter: (raw.lastFilter && raw.lastFilter.chapter) || 'all',

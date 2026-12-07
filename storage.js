@@ -49,6 +49,8 @@
       version: 4,
       customQuestions: [],
       deletedBuiltinIds: [],
+      deletedCustomIds: [],
+      deletedFolderIds: [],
       folders,
       traces,
       currentQuestionId: builtins[0] ? builtins[0].id : null,
@@ -110,7 +112,9 @@
     const state = {
       version: 4,
       customQuestions: [],
-      deletedBuiltinIds: Array.isArray(raw.deletedBuiltinIds) ? raw.deletedBuiltinIds.map(String) : [],
+      deletedBuiltinIds: Array.isArray(raw.deletedBuiltinIds) ? Array.from(new Set(raw.deletedBuiltinIds.map(String))) : [],
+      deletedCustomIds: Array.isArray(raw.deletedCustomIds) ? Array.from(new Set(raw.deletedCustomIds.map(String))) : [],
+      deletedFolderIds: Array.isArray(raw.deletedFolderIds) ? Array.from(new Set(raw.deletedFolderIds.map(String))) : [],
       folders: [],
       traces: {},
       currentQuestionId: raw.currentQuestionId || base.currentQuestionId,
@@ -129,13 +133,14 @@
       updatedAt: Number(raw.updatedAt) || 0
     };
 
+    const deletedFoldersSet = new Set(state.deletedFolderIds);
     const folderMap = new Map();
     for (const df of base.folders) {
       folderMap.set(df.id, { ...df });
     }
     if (Array.isArray(raw.folders)) {
       for (const f of raw.folders) {
-        if (f && f.id && f.name) {
+        if (f && f.id && f.name && !deletedFoldersSet.has(String(f.id))) {
           folderMap.set(String(f.id), {
             id: String(f.id),
             name: String(f.name).slice(0, 30),
@@ -147,11 +152,12 @@
     }
     state.folders = Array.from(folderMap.values());
 
+    const deletedCustomSet = new Set(state.deletedCustomIds);
     if (Array.isArray(raw.customQuestions)) {
       const seenIds = new Set();
       raw.customQuestions.forEach((cq, idx) => {
         const norm = normalizeQuestion(cq, idx);
-        if (norm && !norm.builtin && !seenIds.has(norm.id)) {
+        if (norm && !norm.builtin && !seenIds.has(norm.id) && !deletedCustomSet.has(norm.id)) {
           seenIds.add(norm.id);
           state.customQuestions.push(norm);
         }

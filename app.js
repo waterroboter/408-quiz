@@ -1769,7 +1769,11 @@ ${sampleWrongLines.length > 0 ? sampleWrongLines.join('\n') : '请围绕上述�
       if (match) removedIds.add(q.id);
       return !match;
     });
-    for (const id of removedIds) delete appState.traces[id];
+    appState.deletedCustomIds = appState.deletedCustomIds || [];
+    for (const id of removedIds) {
+      delete appState.traces[id];
+      if (!appState.deletedCustomIds.includes(id)) appState.deletedCustomIds.push(id);
+    }
     persist({ immediate: true });
     renderLibraryView();
     showToast(`已删除 ${removedIds.size} 道题目`);
@@ -1852,6 +1856,8 @@ ${sampleWrongLines.length > 0 ? sampleWrongLines.join('\n') : '请围绕上述�
     const f = appState.folders.find((item) => item.id === folderId);
     if (!f || f.builtin) return;
     appState.folders = appState.folders.filter((item) => item.id !== folderId);
+    appState.deletedFolderIds = appState.deletedFolderIds || [];
+    if (!appState.deletedFolderIds.includes(folderId)) appState.deletedFolderIds.push(folderId);
     for (const tr of Object.values(appState.traces)) {
       if (Array.isArray(tr.folders)) tr.folders = tr.folders.filter((id) => id !== folderId);
     }
@@ -1875,7 +1881,7 @@ ${sampleWrongLines.length > 0 ? sampleWrongLines.join('\n') : '请围绕上述�
     document.getElementById('edit-opt-d').value = q.options.D || '';
     document.getElementById('edit-answer').value = q.answer;
     document.getElementById('edit-explanation').value = q.explanation;
-    document.getElementById('btn-delete-in-edit').classList.toggle('hidden', Boolean(q.builtin));
+    document.getElementById('btn-delete-in-edit').classList.remove('hidden');
     document.getElementById('edit-modal').classList.remove('hidden');
   }
 
@@ -1932,13 +1938,25 @@ ${sampleWrongLines.length > 0 ? sampleWrongLines.join('\n') : '请围绕上述�
   function deleteQuestionFromEditModal() {
     const qid = document.getElementById('edit-q-id').value;
     const idx = appState.customQuestions.findIndex((q) => q.id === qid);
-    if (idx === -1) return;
-    appState.customQuestions.splice(idx, 1);
+    if (idx !== -1) {
+      appState.customQuestions.splice(idx, 1);
+      appState.deletedCustomIds = appState.deletedCustomIds || [];
+      if (!appState.deletedCustomIds.includes(qid)) appState.deletedCustomIds.push(qid);
+    } else {
+      appState.deletedBuiltinIds = appState.deletedBuiltinIds || [];
+      if (!appState.deletedBuiltinIds.includes(qid)) appState.deletedBuiltinIds.push(qid);
+    }
     delete appState.traces[qid];
+
+    const remaining = getAllQuestions();
+    if (appState.currentQuestionId === qid) {
+      appState.currentQuestionId = remaining[0] ? remaining[0].id : null;
+    }
+
     persist({ immediate: true });
     closeEditModal();
     renderPracticeView();
-    showToast('已删除该题目');
+    showToast('已彻底删除该题目（云同步后也不会再回流）', 'success');
   }
 
   function openBackupModal() {
@@ -1976,30 +1994,56 @@ ${sampleWrongLines.length > 0 ? sampleWrongLines.join('\n') : '请围绕上述�
   function mergeStates(current, incoming) {
     const merged = Storage.normalizeState(current);
     const inc = Storage.normalizeState(incoming);
+
+    // Union deletion tombstones so deleted questions/folders never resurrect on cloud sync
+    merged.deletedBuiltinIds = Array.from(new Set([...(merged.deletedBuiltinIds || []), ...(inc.deletedBuiltinIds || [])]));
+    merged.deletedCustomIds = Array.from(new Set([...(merged.deletedCustomIds || []), ...(inc.deletedCustomIds || [])]));
+    merged.deletedFolderIds = Array.from(new Set([...(merged.deletedFolderIds || []), ...(inc.deletedFolderIds || [])]));
+
+    const deletedCustomSet = new Set(merged.deletedCustomIds);
+    const deletedBuiltinSet = new Set(merged.deletedBuiltinIds);
+    const deletedFolderSet = new Set(merged.deletedFolderIds);
+
+    merged.customQuestions = merged.customQuestions.filter((q) => !deletedCustomSet.has(q.id));
+    merged.folders = merged.folders.filter((f) => f.builtin || !deletedFolderSet.has(f.id));
+
     const folderIds = new Set(merged.folders.map((f) => f.id));
     for (const f of inc.folders) {
-      if (!folderIds.has(f.id)) { merged.folders.push(f); folderIds.add(f.id); }
+      if (!deletedFolderSet.has(f.id) && !folderIds.has(f.id)) {
+        merged.folders.push(f);
+        folderIds.add(f.id);
+      }
     }
-    const existingIds = new Set(getAllQuestions().map((q) => q.id));
-    const existingStems = new Set(getAllQuestions().map((q) => Importer.normalizeStemForDedup(q.stem)));
+
+    const mergedAllQuestions = BUILTIN_QUESTIONS
+      .filter((q) => !deletedBuiltinSet.has(q.id))
+      .concat(merged.customQuestions);
+    const existingIds = new Set(mergedAllQuestions.map((q) => q.id));
+    const existingStems = new Set(mergedAllQuestions.map((q) => Importer.normalizeStemForDedup(q.stem)));
     const idRemap = new Map();
     for (const q of inc.customQuestions) {
+      if (deletedCustomSet.has(q.id)) continue;
       const stemKey = Importer.normalizeStemForDedup(q.stem);
       if (existingIds.has(q.id)) { idRemap.set(q.id, q.id); continue; }
       if (stemKey && existingStems.has(stemKey)) {
-        const matched = getAllQuestions().find((eq) => Importer.normalizeStemForDedup(eq.stem) === stemKey);
+        const matched = mergedAllQuestions.find((eq) => Importer.normalizeStemForDedup(eq.stem) === stemKey);
         if (matched) idRemap.set(q.id, matched.id);
         continue;
       }
       merged.customQuestions.push(q);
+      mergedAllQuestions.push(q);
       existingIds.add(q.id);
       if (stemKey) existingStems.add(stemKey);
     }
     for (const [rawQid, incTr] of Object.entries(inc.traces || {})) {
+      if (deletedCustomSet.has(rawQid) || deletedBuiltinSet.has(rawQid)) continue;
       const targetId = idRemap.get(rawQid) || rawQid;
+      if (deletedCustomSet.has(targetId) || deletedBuiltinSet.has(targetId)) continue;
       if (!merged.traces[targetId]) merged.traces[targetId] = Storage.createEmptyTrace();
       const curTr = merged.traces[targetId];
-      const effectiveResetAt = Math.max(Number(curTr.resetAt) || 0, Number(incTr.resetAt) || 0);
+      const prevCurResetAt = Number(curTr.resetAt) || 0;
+      const incResetAt = Number(incTr.resetAt) || 0;
+      const effectiveResetAt = Math.max(prevCurResetAt, incResetAt);
       if (effectiveResetAt > 0) curTr.resetAt = effectiveResetAt;
 
       const combinedRaw = [...(curTr.attempts || []), ...(incTr.attempts || [])]
@@ -2018,7 +2062,7 @@ ${sampleWrongLines.length > 0 ? sampleWrongLines.join('\n') : '请围绕上述�
 
       if (deduped.length === 0) {
         curTr.currentAnswer = null;
-      } else if ((Number(incTr.resetAt) || 0) > (Number(curTr.resetAt) || 0)) {
+      } else if (incResetAt > prevCurResetAt) {
         curTr.currentAnswer = incTr.currentAnswer || null;
       } else if (!curTr.currentAnswer && incTr.currentAnswer) {
         curTr.currentAnswer = incTr.currentAnswer;

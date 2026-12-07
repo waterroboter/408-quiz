@@ -1,0 +1,17 @@
+{
+  "name": "408 刷题与知识点查缺补漏库",
+  "short_name": "408刷题库",
+  "description": "保留做题痕迹、自动识别科目章节、408考频诊断与云同步",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#4f46e5",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

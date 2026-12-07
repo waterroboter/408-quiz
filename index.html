@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="408刷题库">
+  <meta name="theme-color" content="#4f46e5">
+  <title>408 刷题与知识点查缺补漏库</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="font-scale-large">
+
+  <!-- 简洁顶部栏 -->
+  <header class="site-header">
+    <div class="container">
+      <div class="header-top">
+        <div class="brand-group">
+          <div class="brand-logo">408</div>
+          <div>
+            <div class="brand-title-row">
+              <h1 class="brand-title">408 刷题与查缺补漏库</h1>
+              <button id="save-status" type="button" onclick="openBackupModal()" class="save-badge" title="点击查看存档与备份/恢复">
+                ✓ 自动留痕已开启
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <div class="font-switcher" role="group" aria-label="字号调节">
+            <button id="btn-font-standard" type="button" onclick="setFontSize('standard')" class="font-btn">标准</button>
+            <button id="btn-font-large" type="button" onclick="setFontSize('large')" class="font-btn active">大号</button>
+            <button id="btn-font-xlarge" type="button" onclick="setFontSize('xlarge')" class="font-btn">超大</button>
+          </div>
+          <button id="btn-cloud-sync" type="button" onclick="openSyncModal()" class="btn btn-sm btn-soft-indigo" title="iPad / 手机 / 电脑 三端免费云同步">
+            ☁️ 云同步
+          </button>
+          <button type="button" onclick="openBackupModal()" class="btn btn-sm btn-outline">
+            备份 / 恢复
+          </button>
+        </div>
+      </div>
+
+      <nav class="nav-bar" aria-label="主导航">
+        <button id="tab-practice" type="button" onclick="switchView('practice')" class="nav-tab active">
+          ✏️ 刷题
+        </button>
+        <button id="tab-import" type="button" onclick="switchView('import')" class="nav-tab">
+          🔗 链接导入新题
+        </button>
+        <button id="tab-analytics" type="button" onclick="switchView('analytics')" class="nav-tab">
+          📊 知识点统计与查缺补漏
+        </button>
+        <button id="tab-library" type="button" onclick="switchView('library')" class="nav-tab">
+          ⭐ 收藏与章节
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- 1. 刷题视图 -->
+    <section id="view-practice" class="section-stack animate-fade-up hidden">
+      <div class="card" style="padding: 0.95rem 1.15rem;">
+        <div class="filter-row" style="margin-bottom: 0.65rem;">
+          <div class="filter-controls">
+            <select id="practice-subject-select" onchange="onPracticeSubjectChange()" class="select-compact" aria-label="按科目筛选">
+              <option value="all">全部科目</option>
+            </select>
+            <select id="practice-chapter-select" onchange="onPracticeFilterChange()" class="select-compact" aria-label="按章节筛选">
+              <option value="all">全部章节</option>
+            </select>
+            <select id="practice-folder-select" onchange="onPracticeFilterChange()" class="select-compact" aria-label="按收藏夹筛选">
+              <option value="">全部收藏夹</option>
+            </select>
+            <div class="pill-group" role="group" aria-label="做题状态筛选">
+              <button id="pfilter-all" type="button" onclick="setPracticeStatusFilter('all')" class="pill-btn active">全部</button>
+              <button id="pfilter-unanswered" type="button" onclick="setPracticeStatusFilter('unanswered')" class="pill-btn">未做</button>
+              <button id="pfilter-wrong" type="button" onclick="setPracticeStatusFilter('wrong')" class="pill-btn">错题</button>
+              <button id="pfilter-done" type="button" onclick="setPracticeStatusFilter('done')" class="pill-btn">已做</button>
+            </div>
+          </div>
+
+          <div class="flex-row" style="font-size:0.8125rem;">
+            <span id="practice-progress-text" style="font-weight:600; color:var(--text-body);">进度 0 / 0</span>
+            <span id="practice-accuracy-text" style="font-weight:600; color:var(--indigo);">正确率：--</span>
+            <button type="button" onclick="openSummaryModal()" class="btn btn-sm btn-soft-indigo">
+              📋 本轮总结
+            </button>
+          </div>
+        </div>
+
+        <div class="progress-track" style="margin-bottom: 0.75rem;">
+          <div id="practice-progress-bar" class="progress-fill" style="width: 0%;"></div>
+        </div>
+
+        <div id="question-nav" class="q-nav-grid"></div>
+      </div>
+
+      <!-- 空状态 -->
+      <div id="practice-empty" class="card hidden" style="text-align:center; padding: 2.5rem 1.25rem;">
+        <h3 style="margin:0 0 0.4rem; color:var(--text-main);">当前筛选条件下没有题目</h3>
+        <p style="margin:0 0 1rem; font-size:0.875rem; color:var(--text-muted);">可以重置筛选条件，或直接粘贴 Gemini 分享链接导入对应章节题目。</p>
+        <div class="flex-row" style="justify-content:center;">
+          <button type="button" onclick="startPracticeWithFilter({ subject: 'all', chapter: 'all', folderId: '', status: 'all' })" class="btn btn-outline">查看全部题目</button>
+          <button type="button" onclick="switchView('import')" class="btn btn-primary">🔗 链接导入新题</button>
+        </div>
+      </div>
+
+      <!-- 题目卡片 -->
+      <div id="question-card" class="question-card">
+        <div class="q-header">
+          <div class="flex-row">
+            <span id="q-index-badge" class="badge badge-indigo">第 1 题 / 共 12 题</span>
+            <span id="q-subject-badge" class="badge badge-violet">操作系统 · 王道 3.1 内存管理</span>
+            <span id="q-tag-badge" class="badge badge-slate">考点</span>
+          </div>
+          <div class="flex-row">
+            <span id="q-status-badge" style="font-size:0.8rem; font-weight:600;"></span>
+            <button id="btn-folder-picker" type="button" onclick="toggleFolderPopover()" class="btn btn-sm btn-outline">
+              <span id="folder-picker-icon">☆</span>
+              <span id="folder-picker-label">收藏</span>
+            </button>
+            <button type="button" onclick="openEditModalForCurrent()" class="btn btn-sm btn-outline">✎ 编辑</button>
+          </div>
+        </div>
+
+        <div id="folder-popover" class="folder-popover hidden">
+          <div class="flex-between" style="margin-bottom:0.45rem;">
+            <span style="font-size:0.8rem; font-weight:700; color:#78350f;">归入收藏夹（点击即保存）：</span>
+            <button type="button" onclick="toggleFolderPopover(false)" style="font-size:0.75rem; color:#b45309; font-weight:600;">收起</button>
+          </div>
+          <div id="folder-checkbox-list" class="flex-row"></div>
+        </div>
+
+        <div id="q-stem" class="q-stem"></div>
+        <div id="options-container" class="options-list"></div>
+
+        <!-- 做题痕迹 -->
+        <div id="trace-panel" class="trace-panel hidden">
+          <div class="flex-between" style="margin-bottom:0.45rem;">
+            <div class="flex-row">
+              <span style="font-size:0.8rem; font-weight:700; color:#3730a3;">🕒 做题痕迹</span>
+              <span id="trace-count-badge" class="badge badge-indigo"></span>
+            </div>
+            <button id="btn-redo-question" type="button" onclick="redoCurrentQuestion()" class="btn btn-sm btn-outline" style="border-color:#a5b4fc; color:#4338ca;">
+              ↻ 重做本题（保留历史）
+            </button>
+          </div>
+          <div id="trace-history-list" class="flex-row"></div>
+        </div>
+
+        <!-- 答案解析 + 408 考频统计 -->
+        <div id="explanation-box" class="explanation-box hidden">
+          <div id="result-banner" class="result-banner"></div>
+          <div class="explanation-body">
+            <div style="font-weight:700; color:#4338ca; font-size:0.9rem; margin-bottom:0.4rem;">📖 题目解析</div>
+            <div id="explanation-text" class="exp-text"></div>
+          </div>
+          <div id="q-freq-box" class="freq-box"></div>
+        </div>
+
+        <div style="margin-top:1.1rem; padding-top:0.95rem; border-top:1px solid var(--bg-muted);">
+          <label for="q-note-input" class="field-label">📝 个人笔记（自动保存）</label>
+          <textarea id="q-note-input" rows="2" oninput="handleNoteInput()" class="textarea" placeholder="记录易错点、公式或推导思路，下次打开自动保留..."></textarea>
+        </div>
+      </div>
+
+      <div id="practice-footer" class="flex-between">
+        <button id="btn-prev" type="button" onclick="prevQuestion()" class="btn btn-lg btn-outline">← 上一题</button>
+        <div class="flex-row">
+          <button type="button" onclick="openSummaryModal()" class="btn btn-lg btn-soft-indigo">📋 本轮总结</button>
+          <button id="btn-next" type="button" onclick="nextQuestion()" class="btn btn-lg btn-primary">下一题 →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 导入题目视图（核心：Gemini 分享链接一键导入） -->
+    <section id="view-import" class="section-stack animate-fade-up hidden">
+      <div class="card">
+        <h2 style="margin:0 0 0.25rem; font-size:1.15rem; font-weight:700; color:var(--text-main);">🔗 粘贴 Gemini 分享链接，一键导入题目</h2>
+        <p style="margin:0 0 1rem; font-size:0.8125rem; color:var(--text-muted);">
+          把 Gemini 生成习题后的对话分享链接（<code class="mono">https://gemini.google.com/share/...</code> 或 <code class="mono">https://share.gemini.google/...</code>）粘贴到下方，点击即可自动读取并导入到对应章节。
+        </p>
+
+        <div class="grid-2" style="margin-bottom:0.75rem;">
+          <div>
+            <label for="link-subject" class="field-label">归入科目（留空自动识别）</label>
+            <input id="link-subject" type="text" list="subject-datalist" class="input" value="" placeholder="留空则自动识别（如：数据结构）">
+            <datalist id="subject-datalist">
+              <option value="操作系统"></option>
+              <option value="计算机组成原理"></option>
+              <option value="数据结构"></option>
+              <option value="计算机网络"></option>
+            </datalist>
+          </div>
+          <div>
+            <label for="link-chapter" class="field-label">归入章节（留空自动识别）</label>
+            <input id="link-chapter" type="text" class="input" value="" placeholder="留空则自动识别（如：王道 5.1 树与二叉树）">
+          </div>
+        </div>
+
+        <div style="margin-bottom:0.75rem;">
+          <label for="link-import-url" class="field-label">方式 A：粘贴 Gemini 分享链接（电脑本地版可用）</label>
+          <div class="flex-row">
+            <input id="link-import-url" type="url" class="input" style="flex:1; min-width:240px;" placeholder="https://gemini.google.com/share/... 或 https://share.gemini.google/...">
+            <button id="btn-fetch-link" type="button" onclick="handleOneClickLinkImport()" class="btn btn-primary" style="min-width:140px;">
+              🔗 一键从链接导入
+            </button>
+          </div>
+        </div>
+
+        <div style="margin-bottom:0.75rem; padding:0.75rem; border-radius:0.75rem; background:var(--indigo-50); border:1px solid var(--indigo-200);">
+          <div class="flex-between">
+            <div>
+              <strong style="font-size:0.84rem; color:#312e81;">方式 B：iPad / 手机图书馆专用 · 一键读取剪贴板导入</strong>
+              <div style="font-size:0.75rem; color:#4338ca; margin-top:0.1rem;">在 Gemini 复制好题目文本或 JSON 代码块后，切回这里点一下按钮直接自动识别科目章节并导入</div>
+            </div>
+            <button type="button" onclick="handleOneClickClipboardImport()" class="btn btn-primary">
+              📋 读取剪贴板一键导入
+            </button>
+          </div>
+        </div>
+
+        <div class="flex-between" style="font-size:0.8rem; color:var(--text-muted);">
+          <label style="display:inline-flex; align-items:center; gap:0.4rem; cursor:pointer;">
+            <input id="link-auto-confirm" type="checkbox" checked>
+            <span>识别成功后直接一键导入题库（取消勾选则先预览）</span>
+          </label>
+          <label style="display:inline-flex; align-items:center; gap:0.4rem; cursor:pointer;">
+            <input id="link-auto-detect" type="checkbox" checked onchange="onLinkDetectModeChange()">
+            <span>🤖 自动识别链接中的科目与章节（推荐）</span>
+          </label>
+        </div>
+
+        <div id="link-status-msg" class="hidden" style="margin-top:0.85rem; padding:0.75rem 0.95rem; border-radius:0.7rem; font-size:0.82rem;"></div>
+      </div>
+
+      <!-- 导入成功条 -->
+      <div id="import-success-banner" class="hidden card" style="background:var(--emerald-50); border-color:var(--emerald-200);">
+        <div class="flex-between">
+          <div>
+            <div id="import-success-title" style="font-weight:700; color:#065f46; font-size:0.95rem;"></div>
+            <div id="import-success-desc" style="font-size:0.8rem; color:#047857; margin-top:0.15rem;"></div>
+          </div>
+          <button id="btn-go-imported-chapter" type="button" class="btn btn-emerald">立即开始刷本章节 →</button>
+        </div>
+      </div>
+
+      <!-- 预览确认区 -->
+      <div id="import-preview-panel" class="hidden card">
+        <div class="flex-between" style="margin-bottom:0.8rem;">
+          <div>
+            <h3 style="margin:0; font-size:1rem; font-weight:700; color:var(--text-main);">解析结果预览</h3>
+            <div id="import-preview-summary" style="font-size:0.8rem; color:var(--text-muted); margin-top:0.15rem;"></div>
+          </div>
+          <div class="flex-row">
+            <button type="button" onclick="toggleAllPreviewSelection(true)" class="btn btn-sm btn-outline">全选有效题</button>
+            <button type="button" onclick="toggleAllPreviewSelection(false)" class="btn btn-sm btn-outline">全不选</button>
+            <button id="btn-confirm-import" type="button" onclick="confirmBatchImport()" class="btn btn-emerald">✅ 确认导入</button>
+          </div>
+        </div>
+        <div id="import-preview-list" class="section-stack" style="gap:0.7rem;"></div>
+      </div>
+
+      <!-- 备选折叠工具：文本粘贴 / 出题指令 / 单题录入 -->
+      <div class="card">
+        <details>
+          <summary style="cursor:pointer; font-weight:700; color:var(--text-main); font-size:0.95rem;">
+            📋 备选方式：复制给 Gemini 的出题提示词 / 直接粘贴题目文本或上传文件
+          </summary>
+          <div class="section-stack" style="margin-top:1rem;">
+            <div style="background:var(--indigo-50); border:1px solid var(--indigo-200); border-radius:0.8rem; padding:0.9rem;">
+              <div class="flex-between" style="margin-bottom:0.5rem;">
+                <strong style="font-size:0.875rem; color:#312e81;">生成给 Gemini 的章节出题提示词</strong>
+                <button type="button" onclick="copyGeminiPrompt()" class="btn btn-sm btn-primary">📋 复制提示词</button>
+              </div>
+              <div class="grid-3" style="margin-bottom:0.5rem;">
+                <select id="prompt-subject" onchange="onPromptConfigChange(true)" class="select">
+                  <option value="操作系统">操作系统</option>
+                  <option value="计算机组成原理">计算机组成原理</option>
+                  <option value="数据结构">数据结构</option>
+                  <option value="计算机网络">计算机网络</option>
+                </select>
+                <input id="prompt-chapter" type="text" oninput="onPromptConfigChange(false)" class="input" value="王道 3.2 虚拟内存管理">
+                <select id="prompt-count" onchange="onPromptConfigChange(false)" class="select">
+                  <option value="5">5 道</option>
+                  <option value="10" selected>10 道</option>
+                  <option value="15">15 道</option>
+                  <option value="20">20 道</option>
+                </select>
+              </div>
+              <div id="prompt-presets" class="flex-row" style="margin-bottom:0.5rem;"></div>
+              <textarea id="prompt-output" rows="4" readonly class="textarea mono" style="font-size:0.74rem;"></textarea>
+            </div>
+
+            <div>
+              <div class="flex-between" style="margin-bottom:0.45rem;">
+                <label for="batch-import-input" class="field-label" style="margin:0;">直接粘贴 Gemini 输出的 JSON 或纯文本题目</label>
+                <div class="flex-row">
+                  <button type="button" onclick="fillImportSample()" class="btn btn-sm btn-outline">填入示例</button>
+                  <label for="batch-import-file" class="btn btn-sm btn-soft-indigo" style="cursor:pointer;">⬆ 上传文件</label>
+                  <input id="batch-import-file" type="file" accept=".json,.txt,.md" onchange="handleImportFileUpload(event)" class="hidden">
+                </div>
+              </div>
+              <textarea id="batch-import-input" rows="6" class="textarea mono" style="font-size:0.8rem;" placeholder="粘贴 JSON 或 1. 题干 A. ... B. ... 答案：... 解析：..."></textarea>
+              <div class="flex-row" style="justify-content:flex-end; margin-top:0.5rem;">
+                <button type="button" onclick="parseAndPreviewImport()" class="btn btn-primary">🔍 解析并预览</button>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <div class="divider"></div>
+
+        <details>
+          <summary style="cursor:pointer; font-weight:700; color:var(--text-main); font-size:0.95rem;">
+            ✍️ 单题手动录入
+          </summary>
+          <form onsubmit="handleAddQuestionSubmit(event)" class="section-stack" style="margin-top:1rem;">
+            <div class="grid-3">
+              <div><label for="add-subject" class="field-label">科目 *</label><input id="add-subject" type="text" list="subject-datalist" required class="input" value="操作系统"></div>
+              <div><label for="add-chapter" class="field-label">章节 *</label><input id="add-chapter" type="text" required class="input" placeholder="如：王道 3.2 虚拟内存管理"></div>
+              <div><label for="add-tag" class="field-label">考点标签</label><input id="add-tag" type="text" class="input" placeholder="如：缺页中断"></div>
+            </div>
+            <div><label for="add-stem" class="field-label">题干 *</label><textarea id="add-stem" rows="2" required class="textarea"></textarea></div>
+            <div class="grid-2">
+              <input id="add-opt-a" type="text" required class="input" placeholder="选项 A *">
+              <input id="add-opt-b" type="text" required class="input" placeholder="选项 B *">
+              <input id="add-opt-c" type="text" required class="input" placeholder="选项 C *">
+              <input id="add-opt-d" type="text" required class="input" placeholder="选项 D *">
+            </div>
+            <div class="grid-2">
+              <select id="add-answer" class="select"><option value="A">正确答案：A</option><option value="B">正确答案：B</option><option value="C">正确答案：C</option><option value="D">正确答案：D</option></select>
+              <select id="add-folder" class="select"><option value="">暂不加入收藏夹</option></select>
+            </div>
+            <div><textarea id="add-explanation" rows="2" required class="textarea" placeholder="题目解析 *"></textarea></div>
+            <div class="flex-row" style="justify-content:flex-end;">
+              <button type="submit" class="btn btn-primary">保存到题库</button>
+            </div>
+          </form>
+        </details>
+      </div>
+    </section>
+
+    <!-- 3. 知识点统计图、408考频分析与查缺补漏复盘 -->
+    <section id="view-analytics" class="section-stack animate-fade-up hidden">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">已做 / 总题数</div>
+          <div id="ana-done" class="kpi-value">0 / 12</div>
+          <div id="ana-attempts" class="kpi-sub" style="color:var(--indigo);">累计作答 0 次</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">当前正确率</div>
+          <div id="ana-accuracy" class="kpi-value" style="color:var(--emerald);">--</div>
+          <div id="ana-correct" class="kpi-sub" style="color:var(--text-muted);">当前答对 0 题</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">待查缺补漏错题</div>
+          <div id="ana-wrong" class="kpi-value" style="color:var(--rose);">0</div>
+          <div class="kpi-sub" style="color:var(--text-muted);">
+            <button type="button" onclick="startPracticeWithFilter({ subject:'all', chapter:'all', folderId:'', status:'wrong' })" style="color:var(--rose); font-weight:600; padding:0;">点击专攻错题 →</button>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">本轮薄弱诊断</div>
+          <div id="ana-weak-count" class="kpi-value" style="color:var(--amber);">0</div>
+          <div class="kpi-sub" style="color:var(--text-muted);">
+            <button type="button" onclick="openSummaryModal()" style="color:var(--indigo); font-weight:600; padding:0;">查看总结报告 →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 一键生成针对错题与薄弱项的 Gemini 出题提示词 -->
+      <div class="weak-cta-bar">
+        <div>
+          <div style="font-weight:700; font-size:0.95rem; color:#1e1b4b;">🎯 按当前错题与薄弱项，让 Gemini 再出一套巩固题</div>
+          <div id="weak-cta-desc" style="font-size:0.78rem; color:#4338ca; margin-top:0.15rem;">
+            自动汇总你的错题题干、误选陷阱与高危薄弱知识点，一键生成专用出题指令
+          </div>
+        </div>
+        <button id="btn-gen-weak-prompt" type="button" onclick="openWeakPromptModal()" class="btn btn-primary">
+          ✨ 一键生成巩固出题提示词
+        </button>
+      </div>
+
+      <!-- 数字化 SVG 可视化统计图 -->
+      <div class="card">
+        <div class="flex-between" style="margin-bottom:0.85rem;">
+          <div>
+            <h2 style="margin:0; font-size:1.05rem; font-weight:700; color:var(--text-main);">📊 知识点掌握度数字化统计图</h2>
+            <p style="margin:0.15rem 0 0; font-size:0.78rem; color:var(--text-muted);">
+              左侧为整体与 408 四科掌握度仪表盘，右侧为各考点精确正确率与 60% / 85% 达标参考线
+            </p>
+          </div>
+        </div>
+        <div class="analytics-grid" style="margin-bottom:1rem;">
+          <div id="svg-overview-box" class="chart-box"></div>
+          <div id="svg-knowledge-box" class="chart-box"></div>
+        </div>
+        <div id="knowledge-chart-list" class="section-stack" style="gap:0.65rem;"></div>
+      </div>
+
+      <!-- 做题痕迹与错题明细 -->
+      <div class="card">
+        <div class="flex-between" style="margin-bottom:0.85rem;">
+          <h2 style="margin:0; font-size:1.05rem; font-weight:700; color:var(--text-main);">🕒 做题痕迹明细</h2>
+          <div class="flex-row">
+            <select id="trace-subject-select" onchange="onTraceSubjectChange()" class="select-compact"><option value="all">全部科目</option></select>
+            <select id="trace-chapter-select" onchange="renderAnalyticsView()" class="select-compact"><option value="all">全部章节</option></select>
+            <button id="trace-filter-all" type="button" onclick="setTraceReportFilter('all')" class="pill-btn active">全部</button>
+            <button id="trace-filter-done" type="button" onclick="setTraceReportFilter('done')" class="pill-btn">已做</button>
+            <button id="trace-filter-wrong" type="button" onclick="setTraceReportFilter('wrong')" class="pill-btn">错题/未做</button>
+            <button id="btn-clear-all-traces" type="button" onclick="handleClearAllTracesClick()" class="btn btn-sm btn-danger-outline">清空痕迹</button>
+          </div>
+        </div>
+        <div id="review-list" class="section-stack"></div>
+      </div>
+    </section>
+
+    <!-- 4. 收藏与章节管理 -->
+    <section id="view-library" class="section-stack animate-fade-up hidden">
+      <div class="card">
+        <h2 style="margin:0 0 0.75rem; font-size:1.05rem; font-weight:700; color:var(--text-main);">📚 科目与章节管理（点击章节直接开刷）</h2>
+        <div id="chapters-manager-list" class="section-stack" style="gap:0.65rem;"></div>
+      </div>
+
+      <div class="card">
+        <h2 style="margin:0 0 0.25rem; font-size:1.05rem; font-weight:700; color:var(--text-main);">⭐ 分类收藏夹</h2>
+        <p style="margin:0 0 0.85rem; font-size:0.8rem; color:var(--text-muted);">归类错题、计算题或冲刺必背题，随时专刷某个收藏夹</p>
+        <div class="flex-row" style="margin-bottom:1rem;">
+          <input id="new-folder-name" type="text" maxlength="20" class="input" style="flex:1; min-width:200px;" placeholder="新建收藏夹名称...">
+          <select id="new-folder-color" class="select" style="width:auto;">
+            <option value="amber">琥珀黄</option>
+            <option value="rose">错题红</option>
+            <option value="indigo">主题蓝</option>
+            <option value="emerald">掌握绿</option>
+            <option value="violet">重点紫</option>
+          </select>
+          <button type="button" onclick="createCustomFolder()" class="btn btn-primary">＋ 新建</button>
+        </div>
+        <div id="collections-grid" class="collections-grid" style="margin-bottom:1rem;"></div>
+        <div id="collection-detail-panel" style="padding-top:1rem; border-top:1px solid var(--border-light);"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 云同步弹窗（iPad / 手机 / 电脑三端免费同步） -->
+  <div id="sync-modal" class="modal-backdrop hidden" onclick="handleSyncBackdropClick(event)">
+    <div class="modal-panel animate-fade-up" style="max-width:40rem;">
+      <div class="flex-between" style="margin-bottom:0.85rem;">
+        <div>
+          <h3 style="margin:0; font-size:1.1rem; font-weight:700; color:var(--text-main);">☁️ 跨设备云同步（iPad / 手机 / 电脑互通）</h3>
+          <p style="margin:0.15rem 0 0; font-size:0.76rem; color:var(--text-muted);">使用你自己的 GitHub 私有 Gist 免费保存，做题痕迹与新导入章节智能合并、永不覆盖</p>
+        </div>
+        <button type="button" onclick="closeSyncModal()" class="btn btn-sm btn-outline">✕</button>
+      </div>
+
+      <div id="sync-status-banner" style="padding:0.75rem; border-radius:0.75rem; background:var(--indigo-50); border:1px solid var(--indigo-200); color:#312e81; font-size:0.8rem; margin-bottom:0.85rem;"></div>
+
+      <div class="section-stack" style="gap:0.7rem; margin-bottom:0.85rem;">
+        <div>
+          <label for="sync-token" class="field-label">1. GitHub Token（仅勾选 gist 权限，保存在本机不外传）</label>
+          <input id="sync-token" type="password" class="input mono" placeholder="ghp_... 或 github_pat_...">
+        </div>
+        <div>
+          <label for="sync-gist-id" class="field-label">2. Gist ID（首次同步留空会自动创建私有存档；第二台设备自动填入或手动粘贴）</label>
+          <input id="sync-gist-id" type="text" class="input mono" placeholder="留空则首次同步时自动创建...">
+        </div>
+        <div class="flex-between" style="font-size:0.8rem; color:var(--text-body);">
+          <label style="display:inline-flex; align-items:center; gap:0.4rem; cursor:pointer;">
+            <input id="sync-auto-load" type="checkbox" checked>
+            <span>打开网页时自动从云端合并最新进度</span>
+          </label>
+          <label style="display:inline-flex; align-items:center; gap:0.4rem; cursor:pointer;">
+            <input id="sync-auto-save" type="checkbox">
+            <span>每次做题/导题后自动同步到云端</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="flex-between" style="margin-bottom:0.9rem;">
+        <button type="button" onclick="saveSyncSettings()" class="btn btn-outline">💾 保存设置</button>
+        <div class="flex-row">
+          <button type="button" onclick="syncForcePull()" class="btn btn-sm btn-outline" title="用云端数据覆盖当前设备">⬇ 云端覆盖本地</button>
+          <button type="button" onclick="syncForcePush()" class="btn btn-sm btn-outline" title="用当前设备数据覆盖云端">⬆ 本地覆盖云端</button>
+          <button id="btn-sync-now" type="button" onclick="syncNowMerge()" class="btn btn-primary">☁️ 立即智能合并同步</button>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div>
+        <div class="flex-between" style="margin-bottom:0.45rem;">
+          <span class="field-label" style="margin:0;">📱 快捷配对：把云同步配置一键复制到 iPad / 手机</span>
+          <button type="button" onclick="copySyncPairingCode()" class="btn btn-sm btn-soft-indigo">复制配对码 (408SYNC)</button>
+        </div>
+        <div class="flex-row">
+          <input id="sync-pairing-input" type="text" class="input mono" style="flex:1; font-size:0.75rem;" placeholder="在 iPad/手机上粘贴 408SYNC:... 配对码">
+          <button type="button" onclick="applySyncPairingCode()" class="btn btn-dark">一键配对并同步</button>
+        </div>
+      </div>
+
+      <details style="margin-top:0.85rem;">
+        <summary style="cursor:pointer; font-size:0.78rem; font-weight:600; color:var(--indigo);">如何免费获取只有 gist 权限的 GitHub Token？（1 分钟教程）</summary>
+        <ol style="margin:0.45rem 0 0; padding-left:1.2rem; font-size:0.76rem; color:var(--text-muted); line-height:1.7;">
+          <li>登录 GitHub → 右上角头像 → Settings → Developer settings → Personal access tokens → Tokens (classic)</li>
+          <li>点击 Generate new token (classic)，只勾选 <strong>gist</strong> 一项，有效期选 No expiration，生成后复制以 <code>ghp_</code> 开头的 Token 贴到上面。</li>
+          <li>在电脑上点一次「立即智能合并同步」，再点「复制配对码」发到 iPad/手机粘贴，以后三端即可一键互通！</li>
+        </ol>
+      </details>
+    </div>
+  </div>
+
+  <!-- 针对薄弱项/错题的一键 Gemini 提示词弹窗 -->
+  <div id="weak-prompt-modal" class="modal-backdrop hidden" onclick="handleWeakPromptBackdropClick(event)">
+    <div class="modal-panel animate-fade-up" style="max-width:44rem;">
+      <div class="flex-between" style="margin-bottom:0.85rem;">
+        <div>
+          <h3 style="margin:0; font-size:1.1rem; font-weight:700; color:var(--text-main);">🎯 按错题与薄弱项生成的 Gemini 出题提示词</h3>
+          <p id="weak-prompt-meta" style="margin:0.15rem 0 0; font-size:0.78rem; color:var(--text-muted);"></p>
+        </div>
+        <button type="button" onclick="closeWeakPromptModal()" class="btn btn-sm btn-outline">✕</button>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:0.75rem;">
+        <div>
+          <label for="weak-prompt-scope" class="field-label">巩固范围</label>
+          <select id="weak-prompt-scope" onchange="refreshWeakPromptContent()" class="select">
+            <option value="all">全部薄弱知识点与错题（推荐）</option>
+            <option value="wrong_only">仅针对当前未消灭的错题出变式</option>
+            <option value="high_freq">优先高频真题薄弱项</option>
+          </select>
+        </div>
+        <div>
+          <label for="weak-prompt-count" class="field-label">建议生成题数</label>
+          <select id="weak-prompt-count" onchange="refreshWeakPromptContent()" class="select">
+            <option value="5">5 道（快速巩固）</option>
+            <option value="10" selected>10 道（标准专项）</option>
+            <option value="15">15 道（强化突破）</option>
+          </select>
+        </div>
+      </div>
+
+      <textarea id="weak-prompt-textarea" rows="11" class="textarea mono" style="font-size:0.78rem; margin-bottom:0.85rem;"></textarea>
+
+      <div class="flex-between">
+        <span style="font-size:0.75rem; color:var(--text-muted);">提示：发给 Gemini 生成后，把分享链接粘贴回「链接导入新题」即可一键导入。</span>
+        <div class="flex-row">
+          <button type="button" onclick="closeWeakPromptModal()" class="btn btn-outline">关闭</button>
+          <button type="button" onclick="copyWeakPromptFromModal()" class="btn btn-primary">📋 一键复制提示词</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 本轮做题总结与查缺补漏弹窗 -->
+  <div id="summary-modal" class="modal-backdrop hidden" onclick="handleSummaryBackdropClick(event)">
+    <div class="modal-panel animate-fade-up" style="max-width:44rem;">
+      <div class="flex-between" style="margin-bottom:0.85rem;">
+        <div>
+          <h3 style="margin:0; font-size:1.15rem; font-weight:700; color:var(--text-main);">📋 本轮做题总结与查缺补漏建议</h3>
+          <p id="summary-scope-text" style="margin:0.15rem 0 0; font-size:0.78rem; color:var(--text-muted);"></p>
+        </div>
+        <button type="button" onclick="closeSummaryModal()" class="btn btn-sm btn-outline">✕</button>
+      </div>
+      <div id="summary-modal-body" class="section-stack"></div>
+    </div>
+  </div>
+
+  <!-- 备份与恢复弹窗 -->
+  <div id="backup-modal" class="modal-backdrop hidden" onclick="handleModalBackdropClick(event)">
+    <div class="modal-panel animate-fade-up">
+      <div class="flex-between" style="margin-bottom:0.9rem;">
+        <div>
+          <h3 style="margin:0; font-size:1.05rem; font-weight:700; color:var(--text-main);">做题痕迹存档与备份 / 恢复</h3>
+          <p style="margin:0.15rem 0 0; font-size:0.75rem; color:var(--text-muted);">平时作答会自动保留痕迹，此处仅用于跨设备迁移或额外备份</p>
+        </div>
+        <button type="button" onclick="closeBackupModal()" class="btn btn-sm btn-outline">✕</button>
+      </div>
+
+      <div id="storage-mode-banner" style="padding:0.8rem; border-radius:0.75rem; margin-bottom:0.9rem; font-size:0.8rem;"></div>
+
+      <div style="padding:0.85rem; border-radius:0.75rem; background:var(--bg-page); border:1px solid var(--border-light); margin-bottom:0.9rem;">
+        <div style="font-size:0.85rem; font-weight:700; color:var(--text-main); margin-bottom:0.45rem;">JSON 完整备份文件</div>
+        <label style="display:inline-flex; align-items:center; gap:0.4rem; font-size:0.78rem; color:var(--text-body); margin-bottom:0.6rem; cursor:pointer;">
+          <input id="import-merge-mode" type="checkbox" checked>
+          <span>导入时智能合并（保留现有痕迹，不覆盖）</span>
+        </label>
+        <div class="flex-row">
+          <button type="button" onclick="exportJsonFile()" class="btn btn-sm btn-primary">⬇ 导出 JSON</button>
+          <label for="import-json-file" class="btn btn-sm btn-soft-indigo" style="cursor:pointer;">⬆ 导入 JSON</label>
+          <input id="import-json-file" type="file" accept=".json" onchange="handleJsonBackupUpload(event)" class="hidden">
+        </div>
+      </div>
+
+      <div style="margin-bottom:0.85rem;">
+        <label for="export-code-input" class="field-label">进度码（兼容原版 408SITE3）</label>
+        <div class="flex-row">
+          <input id="export-code-input" type="text" readonly class="input mono" style="flex:1; font-size:0.74rem; background:var(--bg-page);">
+          <button type="button" onclick="copyProgressCode()" class="btn btn-dark">复制</button>
+        </div>
+      </div>
+
+      <div>
+        <label for="import-code-input" class="field-label">粘贴原网页进度码迁入历史做题痕迹</label>
+        <textarea id="import-code-input" rows="2" class="textarea mono" style="font-size:0.74rem; margin-bottom:0.6rem;" placeholder="粘贴 408SITE3:... 进度码"></textarea>
+        <div class="flex-row" style="justify-content:flex-end;">
+          <button type="button" onclick="closeBackupModal()" class="btn btn-outline">关闭</button>
+          <button type="button" onclick="importProgressCode(true)" class="btn btn-soft-indigo">合并迁移</button>
+          <button type="button" onclick="importProgressCode(false)" class="btn btn-emerald">覆盖恢复</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 编辑题目弹窗 -->
+  <div id="edit-modal" class="modal-backdrop hidden" onclick="handleEditBackdropClick(event)">
+    <div class="modal-panel animate-fade-up" style="max-width:42rem;">
+      <div class="flex-between" style="margin-bottom:0.85rem;">
+        <h3 style="margin:0; font-size:1.05rem; font-weight:700; color:var(--text-main);">编辑题目</h3>
+        <button type="button" onclick="closeEditModal()" class="btn btn-sm btn-outline">✕</button>
+      </div>
+      <form onsubmit="saveEditedQuestion(event)" class="section-stack" style="gap:0.7rem;">
+        <input id="edit-q-id" type="hidden">
+        <div class="grid-3">
+          <div><label for="edit-subject" class="field-label">科目</label><input id="edit-subject" type="text" list="subject-datalist" required class="input"></div>
+          <div><label for="edit-chapter" class="field-label">章节</label><input id="edit-chapter" type="text" required class="input"></div>
+          <div><label for="edit-tag" class="field-label">考点标签</label><input id="edit-tag" type="text" class="input"></div>
+        </div>
+        <div><label for="edit-stem" class="field-label">题干</label><textarea id="edit-stem" rows="3" required class="textarea"></textarea></div>
+        <div class="grid-2">
+          <input id="edit-opt-a" type="text" required class="input" placeholder="选项 A">
+          <input id="edit-opt-b" type="text" required class="input" placeholder="选项 B">
+          <input id="edit-opt-c" type="text" required class="input" placeholder="选项 C">
+          <input id="edit-opt-d" type="text" required class="input" placeholder="选项 D">
+        </div>
+        <div>
+          <label for="edit-answer" class="field-label">正确答案</label>
+          <select id="edit-answer" class="select" style="width:auto;"><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option></select>
+        </div>
+        <div><label for="edit-explanation" class="field-label">解析</label><textarea id="edit-explanation" rows="3" required class="textarea"></textarea></div>
+        <div class="flex-between">
+          <button id="btn-delete-in-edit" type="button" onclick="deleteQuestionFromEditModal()" class="btn btn-sm btn-soft-rose">删除此题</button>
+          <div class="flex-row">
+            <button type="button" onclick="closeEditModal()" class="btn btn-outline">取消</button>
+            <button type="submit" class="btn btn-primary">保存修改</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast-container"></div>
+
+  <script src="questions-builtin.js"></script>
+  <script src="knowledge-freq.js"></script>
+  <script src="storage.js"></script>
+  <script src="sync.js"></script>
+  <script src="importer.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
